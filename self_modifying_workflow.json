@@ -1,0 +1,45 @@
+{
+  "name": "Self Modifying Workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "task",
+        "method": "POST",
+        "responseMode": "onReceived"
+      },
+      "name": "Receive Task",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [
+        250,
+        300
+      ],
+      "webhookId": "{{uuid()}}"
+    },
+    {
+      "parameters": {
+        "functionCode": "const { workflowId, apiUrl = 'http://localhost:5678', apiKey, taskCode = 'return items;' } = items[0].json;\n\nconst headers = { Authorization: `Bearer ${apiKey}` };\n\nconst workflow = await this.helpers.httpRequest({\n  method: 'GET',\n  url: `${apiUrl}/rest/workflows/${workflowId}`,\n  headers\n});\n\nconst newNodeId = Date.now().toString();\nworkflow.nodes.push({\n  parameters: { functionCode: taskCode },\n  id: newNodeId,\n  name: `Task_${newNodeId}`,\n  type: 'n8n-nodes-base.function',\n  typeVersion: 1,\n  position: [workflow.nodes.length * 200, 300]\n});\n\nawait this.helpers.httpRequest({\n  method: 'PUT',\n  url: `${apiUrl}/rest/workflows/${workflowId}`,\n  headers,\n  body: workflow,\n  json: true\n});\n\nreturn [{ json: { updated: true, nodeCount: workflow.nodes.length } }];"
+      },
+      "name": "Update Workflow",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [
+        500,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Receive Task": {
+      "main": [
+        [
+          {
+            "node": "Update Workflow",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}
